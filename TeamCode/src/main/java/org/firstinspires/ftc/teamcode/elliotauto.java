@@ -227,7 +227,8 @@ public class elliotauto extends LinearOpMode {
                 backLeft = hwMap.get(DcMotorEx.class, "backLeft");
                 backRight = hwMap.get(DcMotorEx.class, "backRight");
 
-                frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+                // Keep these the same as in CougarTeleOp.
+                frontLeft.setDirection(DcMotorSimple.Direction.FORWARD);
                 backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
                 frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
                 backRight.setDirection(DcMotorSimple.Direction.FORWARD);
