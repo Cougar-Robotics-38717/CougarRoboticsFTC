@@ -1,8 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.IMU;
+
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 /**
  * Drive, intake and turret in one TeleOp, all on gamepad 1.
@@ -12,6 +16,11 @@ import com.qualcomm.robotcore.hardware.DcMotor;
  * Left bumper: toggle precision (slow) mode
  * A (hold):    run intake
  * B (press):   toggle turret on/off
+ * X (press):   toggle field-centric / robot-centric driving
+ * Y (press):   calibrate heading (point the robot's front away from the driver first)
+ *
+ * Field-centric: pushing the stick away from you always drives away from you.
+ * Robot-centric: pushing the stick away from you drives toward the robot's front.
  */
 @TeleOp(name = "Cougar TeleOp")
 public class CougarTeleOp extends LinearOpMode {
@@ -23,6 +32,17 @@ public class CougarTeleOp extends LinearOpMode {
     // How fast the turret spins, from 0 to 1.0. Starts slow on purpose.
     // Make it negative to spin the other way.
     private static final double TURRET_POWER = 0.3;
+
+    // Which drive mode TeleOp starts in. X switches it while driving.
+    private static final boolean START_FIELD_CENTRIC = true;
+
+    // Extra sideways power in field-centric mode, because mecanum wheels strafe slower.
+    private static final double STRAFE_CORRECTION = 1.1;
+
+    // How the Control Hub is mounted: vertical, USB ports up, logo toward the robot's right side.
+    private static final RevHubOrientationOnRobot HUB_ORIENTATION = new RevHubOrientationOnRobot(
+            RevHubOrientationOnRobot.LogoFacingDirection.RIGHT,
+            RevHubOrientationOnRobot.UsbFacingDirection.UP);
 
     @Override
     public void runOpMode() {
@@ -46,15 +66,28 @@ public class CougarTeleOp extends LinearOpMode {
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+        // Without a working IMU the robot can still be driven robot-centric.
+        IMU imu = hardwareMap.tryGet(IMU.class, "imu");
+        boolean imuReady = imu != null && imu.initialize(new IMU.Parameters(HUB_ORIENTATION));
+
+        boolean fieldCentric = imuReady && START_FIELD_CENTRIC;
         boolean precisionMode = false;
         boolean turretOn = false;
         boolean previousLB = false;
         boolean previousB = false;
+        boolean previousX = false;
+        boolean previousY = false;
 
         telemetry.addData("Status", "Initialized");
+        telemetry.addData("IMU", imuReady ? "Ready" : "NOT WORKING - robot-centric only");
+        telemetry.addLine("Point the robot's front away from the driver before pressing Play.");
         telemetry.update();
 
         waitForStart();
+
+        if (imuReady) {
+            imu.resetYaw();
+        }
 
         while (opModeIsActive()) {
 
@@ -71,10 +104,36 @@ public class CougarTeleOp extends LinearOpMode {
             }
             previousB = currentB;
 
+            boolean currentX = gamepad1.x;
+            if (currentX && !previousX && imuReady) {
+                fieldCentric = !fieldCentric;
+            }
+            previousX = currentX;
+
+            boolean currentY = gamepad1.y;
+            if (currentY && !previousY && imuReady) {
+                imu.resetYaw();
+            }
+            previousY = currentY;
+
             // Drive
             double y = -gamepad1.left_stick_y;
             double x = gamepad1.left_stick_x;
             double turn = gamepad1.right_stick_x;
+
+            // Heading is 0 facing away from the driver and goes up as the robot turns left.
+            double heading = imuReady
+                    ? imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS)
+                    : 0;
+
+            if (fieldCentric) {
+                // Rotate the stick direction so it is relative to the field, not the robot.
+                double fieldX = x;
+                double fieldY = y;
+                x = fieldX * Math.cos(-heading) - fieldY * Math.sin(-heading);
+                y = fieldX * Math.sin(-heading) + fieldY * Math.cos(-heading);
+                x *= STRAFE_CORRECTION;
+            }
 
             double frontLeftPower = y + x + turn;
             double backLeftPower = y - x + turn;
@@ -97,7 +156,13 @@ public class CougarTeleOp extends LinearOpMode {
             intake.setPower(gamepad1.a ? INTAKE_POWER : 0);
             turret.setPower(turretOn ? TURRET_POWER : 0);
 
-            telemetry.addData("Drive mode", precisionMode ? "PRECISION" : "NORMAL");
+            telemetry.addData("Drive mode (X)", fieldCentric ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
+            if (imuReady) {
+                telemetry.addData("Heading (Y to calibrate)", "%.1f", Math.toDegrees(heading));
+            } else {
+                telemetry.addData("WARNING", "IMU not working - robot-centric only");
+            }
+            telemetry.addData("Speed", precisionMode ? "PRECISION" : "NORMAL");
             telemetry.addData("Intake", gamepad1.a ? "ON" : "OFF");
             telemetry.addData("Turret", turretOn ? "ON" : "OFF");
             telemetry.update();
