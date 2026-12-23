@@ -63,8 +63,10 @@ public class CougarTeleOp extends LinearOpMode {
         DcMotor backLeft = hardwareMap.get(DcMotor.class, "backLeft");
         DcMotor frontRight = hardwareMap.get(DcMotor.class, "frontRight");
         DcMotor backRight = hardwareMap.get(DcMotor.class, "backRight");
-        DcMotor intake = hardwareMap.get(DcMotor.class, "intake");
-        DcMotor turret = hardwareMap.get(DcMotor.class, "turret");
+
+        // Optional, so the robot can still drive with only the Control Hub attached.
+        DcMotor intake = hardwareMap.tryGet(DcMotor.class, "intake");
+        DcMotor turret = hardwareMap.tryGet(DcMotor.class, "turret");
 
         frontLeft.setDirection(DcMotor.Direction.FORWARD);
         backLeft.setDirection(DcMotor.Direction.REVERSE);
@@ -75,7 +77,9 @@ public class CougarTeleOp extends LinearOpMode {
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        if (turret != null) {
+            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
 
         // Optional, so the robot can still drive if the servo is not configured yet.
         Servo launchServo = hardwareMap.tryGet(Servo.class, "launchServo");
@@ -200,8 +204,12 @@ public class CougarTeleOp extends LinearOpMode {
             backRight.setPower((backRightPower / max) * speed);
 
             // Intake and turret
-            intake.setPower(gamepad1.a ? INTAKE_POWER : 0);
-            turret.setPower(turretOn ? TURRET_POWER : 0);
+            if (intake != null) {
+                intake.setPower(gamepad1.a ? INTAKE_POWER : 0);
+            }
+            if (turret != null) {
+                turret.setPower(turretOn ? TURRET_POWER : 0);
+            }
 
             // Launch servo
             if (launchServo != null && launchServoMoved) {
@@ -215,8 +223,8 @@ public class CougarTeleOp extends LinearOpMode {
                 telemetry.addData("WARNING", "IMU not working - robot-centric only");
             }
             telemetry.addData("Speed", precisionMode ? "PRECISION" : "NORMAL");
-            telemetry.addData("Intake", gamepad1.a ? "ON" : "OFF");
-            telemetry.addData("Turret", turretOn ? "ON" : "OFF");
+            telemetry.addData("Intake", intake == null ? "NOT FOUND" : gamepad1.a ? "ON" : "OFF");
+            telemetry.addData("Turret", turret == null ? "NOT FOUND" : turretOn ? "ON" : "OFF");
             if (launchServo == null) {
                 telemetry.addData("Launch servo", "NOT FOUND - add \"launchServo\" to the configuration");
             } else {
