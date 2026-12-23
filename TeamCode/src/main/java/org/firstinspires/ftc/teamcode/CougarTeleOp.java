@@ -39,9 +39,9 @@ public class CougarTeleOp extends LinearOpMode {
     // Extra sideways power in field-centric mode, because mecanum wheels strafe slower.
     private static final double STRAFE_CORRECTION = 1.1;
 
-    // How the Control Hub is mounted. Field-centric only works if these are right.
+    // How the Control Hub is mounted: vertical, USB ports up, logo toward the robot's right side.
     private static final RevHubOrientationOnRobot HUB_ORIENTATION = new RevHubOrientationOnRobot(
-            RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
+            RevHubOrientationOnRobot.LogoFacingDirection.RIGHT,
             RevHubOrientationOnRobot.UsbFacingDirection.UP);
 
     @Override
